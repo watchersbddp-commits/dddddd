@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>일단 뽑기하고 보는 시뮬레이터</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --panel: #181c26;
+    --panel-2: #202634;
+    --border: #2e374b;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --gold: #fbbf24;
+    --gem: #38bdf8;
+    --ticket: #f59e0b;
+    --luck: #a855f7;
+    --danger: #ef4444;
+    --success: #22c55e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  header {
+    background: #131722;
+    border-bottom: 1px solid var(--border);
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    z-index: 20;
+  }
+  .title-area { display: flex; align-items: center; gap: 10px; }
+  .game-title {
+    font-size: 1.05rem;
+    font-weight: 800;
+    background: linear-gradient(90deg, #fbbf24, #f472b6, #60a5fa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .stats-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .stat-pill {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 11px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .btn {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 0.84rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.06s, background 0.15s, border-color 0.15s;
+  }
+  .btn:hover:not(:disabled) { background: #2a3245; border-color: #475569; }
+  .btn:active:not(:disabled) { transform: scale(0.96); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary { background: #2563eb; border-color: #3b82f6; color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: #1d4ed8; }
+  .btn-gold { background: linear-gradient(135deg, #d97706, #f59e0b); border-color: #fbbf24; color: #111827; }
+  .btn-gold:hover:not(:disabled) { filter: brightness(1.08); }
+  .btn-danger { background: #991b1b; border-color: #ef4444; color: #fff; }
+  .btn-danger:hover:not(:disabled) { background: #b91c1c; }
+  .btn-success { background: #15803d; border-color: #22c55e; color: #fff; }
+  .btn-success:hover:not(:disabled) { background: #16a34a; }
+  .main-container {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 360px 1fr;
+    overflow: hidden;
+  }
+  @media (max-width: 820px) {
+    .main-container { grid-template-columns: 1fr; grid-template-rows: 270px 1fr; }
+  }
+  .battle-panel {
+    background: radial-gradient(circle at 50% 35%, #1e293b 0%, #0f172a 100%);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 12px;
+    position: relative;
+    overflow: hidden;
+  }
+  .zone-banner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 7px 11px;
+    z-index: 2;
+  }
+  .zone-name { font-weight: 800; font-size: 0.92rem; }
+  .stage-nav { display: inline-flex; align-items: center; gap: 4px; }
+  .stage-arrow-btn {
+    background: #1e293b;
+    color: #fbbf24;
+    border: 1px solid #475569;
+    border-radius: 6px;
+    width: 24px;
+    height: 24px;
+    font-size: 0.78rem;
+    font-weight: 900;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+  }
+  .stage-arrow-btn:hover:not(:disabled) { background: #334155; border-color: #fbbf24; }
+  .stage-arrow-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .stage-badge {
+    background: #334155;
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: #fbbf24;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .stage-jump-input {
+    width: 48px;
+    background: rgba(15, 23, 42, 0.9);
+    color: #fbbf24;
+    border: 1px solid rgba(251, 191, 36, 0.45);
+    border-radius: 4px;
+    padding: 1px 4px;
+    font-size: 0.76rem;
+    font-weight: 800;
+    text-align: center;
+    outline: none;
+    user-select: text;
+  }
+  .equipped-above-monster {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    max-width: 92%;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.86);
+    border: 1px solid rgba(251, 191, 36, 0.4);
+    font-size: 0.82rem;
+    font-weight: 800;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 6px;
+    z-index: 2;
+  }
+  .arena-center {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    cursor: pointer;
+    margin: 6px 0;
+    border-radius: 14px;
+    background: rgba(255,255,255,0.02);
+    border: 1px dashed rgba(148,163,184,0.2);
+  }
+  .monster-title { font-size: 1rem; font-weight: 800; margin-bottom: 6px; z-index: 2; }
+  .boss-tag { color: #f87171; font-weight: 900; }
+  canvas#monsterCanvas { width: 112px; height: 112px; image-rendering: pixelated; z-index: 2; }
+  .shake { animation: monsterShake 0.16s ease-in-out; }
+  @keyframes monsterShake {
+    0% { transform: translate3d(0, 0, 0) scale(1); }
+    25% { transform: translate3d(-7px, 2px, 0) scale(0.95); }
+    50% { transform: translate3d(7px, -2px, 0) scale(1.03); }
+    75% { transform: translate3d(-4px, 0, 0) scale(0.98); }
+    100% { transform: translate3d(0, 0, 0) scale(1); }
+  }
+  .hp-container { width: 86%; max-width: 270px; margin-top: 8px; z-index: 2; }
+  .hp-bar-bg {
+    width: 100%; height: 16px; background: #090d16; border: 1px solid #334155;
+    border-radius: 999px; overflow: hidden; position: relative;
+  }
+  .hp-bar-fill { height: 100%; background: linear-gradient(90deg, #dc2626, #f87171); width: 100%; transition: width 0.08s linear; }
+  .hp-text {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 0.74rem; font-weight: 800; text-shadow: 0 1px 2px #000;
+  }
+  .reward-info { font-size: 0.76rem; color: var(--muted); margin-top: 5px; text-align: center; }
+  .equipped-footer {
+    background: rgba(15, 23, 42, 0.85); border: 1px solid var(--border); border-radius: 10px;
+    padding: 8px 11px; font-size: 0.8rem; display: flex; flex-direction: column; gap: 3px; z-index: 2;
+  }
+  .hit-ring {
+    position: absolute; width: 34px; height: 34px; border: 3px solid #facc15; border-radius: 50%;
+    pointer-events: none; transform: translate(-50%, -50%) scale(0.4); animation: ringExpand 0.35s ease-out forwards; z-index: 5;
+  }
+  @keyframes ringExpand { to { transform: translate(-50%, -50%) scale(1.7); opacity: 0; } }
+  .dmg-popup {
+    position: absolute; pointer-events: none; font-weight: 900; font-size: 0.95rem; color: #fde047;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.9); transform: translate(-50%, -50%);
+    animation: floatUp 0.65s ease-out forwards; z-index: 6; white-space: nowrap;
+  }
+  .dmg-popup.crit { color: #ff4d4d; font-size: 1.15rem; }
+  @keyframes floatUp {
+    0% { opacity: 1; transform: translate(-50%, -50%) scale(0.9); }
+    30% { transform: translate(-50%, -90%) scale(1.1); }
+    100% { opacity: 0; transform: translate(-50%, -155%) scale(0.95); }
+  }
+  .right-panel { display: flex; flex-direction: column; min-height: 0; height: 100%; overflow: hidden; background: var(--bg); }
+  .tabs { display: flex; flex-shrink: 0; background: #131722; border-bottom: 1px solid var(--border); overflow-x: auto; }
+  .tab-btn {
+    flex: 1; min-width: 82px; padding: 11px 8px; background: transparent; border: none;
+    border-bottom: 3px solid transparent; color: var(--muted); font-weight: 800; font-size: 0.88rem; cursor: pointer;
+  }
+  .tab-btn.active { color: #fbbf24; border-bottom-color: #fbbf24; background: rgba(251, 191, 36, 0.06); }
+  .tab-content { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 14px 72px 14px; display: none; }
+  .tab-content.active { display: block; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-weight: 800; font-size: 0.96rem; }
+  .gacha-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+  .gacha-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px 8px; gap: 4px; }
+  .gacha-btn small { font-size: 0.74rem; opacity: 0.9; font-weight: 600; }
+  .tier-d { color: #9ca3af; } .tier-c { color: #4ade80; } .tier-b { color: #38bdf8; } .tier-a { color: #818cf8; }
+  .tier-s { color: #facc15; } .tier-ss { color: #fb923c; } .tier-sss { color: #f87171; } .tier-sssp { color: #e879f9; }
+  .tier-z { color: #2dd4bf; } .tier-secret { color: #f43f5e; } .tier-celestial { color: #bae6fd; } .tier-transcendent { color: #ddd6fe; }
+  .tier-divine { color: #fef08a; } .tier-void { color: #c084fc; } .tier-special { color: #34d399; }
+  .aurora-text {
+    background: linear-gradient(90deg, #ff6b6b, #feca57, #48dbfb, #ff9ff3, #54a0ff, #ff6b6b);
+    background-size: 300% 300%; -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    animation: auroraShift 3s linear infinite; font-weight: 900;
+  }
+  .divine-shard-text {
+    background: linear-gradient(90deg, #fffbeb, #fde047, #38bdf8, #f472b6, #fffbeb);
+    background-size: 300% 300%; -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    animation: auroraShift 2s linear infinite; font-weight: 900;
+  }
+  @keyframes auroraShift { 0% { background-position: 0% 50%; } 100% { background-position: 300% 50%; } }
+  .inv-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+  select { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 0.82rem; font-weight: 700; }
+  .inv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 8px; }
+  .weapon-card { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; }
+  .weapon-card.equipped { border-color: #fbbf24; }
+  .weapon-card.favorited { border-color: rgba(244, 63, 94, 0.65); }
+  .weapon-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+  .fav-btn { background: rgba(15, 23, 42, 0.65); border: 1px solid var(--border); border-radius: 8px; width: 32px; height: 32px; font-size: 1.05rem; cursor: pointer; }
+  .weapon-actions { display: flex; gap: 6px; margin-top: 4px; }
+  .weapon-actions .btn { flex: 1; padding: 5px 6px; font-size: 0.78rem; }
+  .forge-box { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+  .star-badge { color: #facc15; font-weight: 900; }
+  .stack-badge { display: inline-flex; align-items: center; background: rgba(56, 189, 248, 0.16); border: 1px solid rgba(56, 189, 248, 0.45); color: #7dd3fc; border-radius: 999px; padding: 1px 7px; font-size: 0.72rem; font-weight: 800; margin-left: 4px; }
+  .row-between { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 0.85rem; }
+  .check-label { display: flex; align-items: center; gap: 7px; font-size: 0.84rem; cursor: pointer; margin: 5px 0; }
+  .codex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .codex-item { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 9px 8px; font-size: 0.8rem; text-align: center; }
+  .codex-item.monster-unlocked { cursor: pointer; }
+  .codex-item.locked { opacity: 0.4; filter: grayscale(1); }
+  .codex-detail-canvas { width: 140px; height: 140px; image-rendering: pixelated; background: radial-gradient(circle, #1e293b 0%, #0f172a 100%); border: 2px solid #475569; border-radius: 14px; display: block; margin: 0 auto 12px auto; }
+  .codex-detail-desc { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; font-size: 0.86rem; line-height: 1.55; margin-top: 10px; }
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72); display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
+  .modal-backdrop.open { display: flex; }
+  .modal { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; max-width: 480px; width: 100%; max-height: 82vh; display: flex; flex-direction: column; overflow: hidden; }
+  .modal-header { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-weight: 800; }
+  .modal-body { padding: 14px 16px; overflow-y: auto; font-size: 0.86rem; line-height: 1.5; }
+  .modal-footer { padding: 10px 16px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #1e293b; border: 1px solid #fbbf24; color: #fff; padding: 8px 16px; border-radius: 999px; font-size: 0.84rem; font-weight: 700; z-index: 200; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .toast.show { opacity: 1; }
+  .auth-overlay { position: fixed; inset: 0; background: radial-gradient(circle at 50% 25%, #1e293b 0%, #0b0e14 100%); z-index: 300; display: flex; align-items: center; justify-content: center; padding: 18px; }
+  .auth-overlay.hidden { display: none; }
+  .auth-card { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 410px; padding: 22px; }
+  .auth-title { font-size: 1.25rem; font-weight: 900; text-align: center; margin-bottom: 4px; background: linear-gradient(90deg, #fbbf24, #f472b6, #60a5fa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .auth-sub { text-align: center; font-size: 0.8rem; color: var(--muted); margin-bottom: 16px; }
+  .auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+  .auth-tab { padding: 9px; border-radius: 9px; border: 1px solid var(--border); background: var(--panel-2); color: var(--muted); font-weight: 800; font-size: 0.88rem; cursor: pointer; }
+  .auth-tab.active { background: #2563eb; border-color: #3b82f6; color: #fff; }
+  .auth-field { margin-bottom: 12px; }
+  .auth-field label { display: block; font-size: 0.82rem; font-weight: 700; margin-bottom: 5px; color: #e2e8f0; }
+  .auth-field input { width: 100%; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 0.9rem; }
+  .auth-hint { font-size: 0.74rem; color: var(--muted); margin-top: 4px; }
+  .auth-error { min-height: 20px; font-size: 0.8rem; font-weight: 700; color: #f87171; margin-bottom: 10px; }
+  .acc-badge { background: rgba(59, 130, 246, 0.16); border: 1px solid rgba(96, 165, 250, 0.45); color: #bfdbfe; border-radius: 999px; padding: 4px 10px; font-size: 0.78rem; font-weight: 800; }
+</style>
+</head>
+<body>
+<div class="auth-overlay" id="authOverlay">
+  <div class="auth-card">
+    <div class="auth-title">⚔️ 일단 뽑기하고 보는 시뮬레이터</div>
+    <div class="auth-sub">계정별로 게임 진행 상황이 저장됩니다</div>
+    <div class="auth-tabs">
+      <button type="button" class="auth-tab active" id="authTabLogin">로그인</button>
+      <button type="button" class="auth-tab" id="authTabRegister">회원가입</button>
+    </div>
+    <form id="authLoginForm">
+      <div class="auth-field">
+        <label for="loginId">아이디</label>
+        <input id="loginId" type="text" maxlength="16" placeholder="아이디 입력" autocomplete="username" />
+      </div>
+      <div class="auth-field">
+        <label for="loginPw">비밀번호</label>
+        <input id="loginPw" type="password" maxlength="30" placeholder="비밀번호 입력 (영문·숫자)" autocomplete="current-password" />
+      </div>
+      <div class="auth-error" id="loginError"></div>
+      <button type="submit" class="btn btn-primary" style="width:100%; padding:10px; font-size:0.92rem;">로그인</button>
+    </form>
+    <form id="authRegisterForm" style="display:none;">
+      <div class="auth-field">
+        <label for="regId">아이디 생성 (모든 문자 가능 · 최대 16글자)</label>
+        <input id="regId" type="text" maxlength="16" placeholder="최대 16글자까지 모든 문자 가능" autocomplete="username" />
+        <div class="auth-hint">1~16자 (한글, 영문, 숫자, 기호, 이모지 등 모든 문자 허용)</div>
+      </div>
+      <div class="auth-field">
+        <label for="regPw">비밀번호 생성 (영문·숫자만 가능 · 최대 30글자)</label>
+        <input id="regPw" type="password" maxlength="30" placeholder="영문과 숫자만 최대 30글자" autocomplete="new-password" />
+        <div class="auth-hint">1~30자 · 알파벳(A-Z, a-z)과 숫자(0-9)만 사용 가능</div>
+      </div>
+      <div class="auth-error" id="regError"></div>
+      <button type="submit" class="btn btn-gold" style="width:100%; padding:10px; font-size:0.92rem;">회원가입 완료</button>
+    </form>
+  </div>
+</div>
+
+<header>
+  <div class="title-area">
+    <div class="game-title">⚔️ 일단 뽑기하고 보는 시뮬레이터</div>
+    <span class="acc-badge" id="uiAccountName" style="display:none;">👤 -</span>
+    <button class="btn btn-success" id="btnSaveHtml" title="현재 버전의 HTML 파일로 다운로드 저장">💾 HTML 저장</button>
+    <button class="btn" id="btnLogout" style="display:none;">로그아웃</button>
+  </div>
+  <div class="stats-bar">
+    <div class="stat-pill" title="보유 코인">🪙 <span id="uiCoins">0</span></div>
+    <div class="stat-pill" title="보유 보석">💎 <span id="uiGems">0</span></div>
+    <div class="stat-pill" title="골든티켓 (마왕 처치 시 +10)">🎫 <span id="uiTickets">0</span></div>
+    <div class="stat-pill" title="행운 배율">✨ x<span id="uiLuck">1.00</span></div>
+    <div class="stat-pill" title="보유 강화석">🧪 <span id="uiTopStones">0</span></div>
+    <div class="stat-pill" title="보유 파괴 방지권">🛡️ <span id="uiTopProtects">0</span></div>
+  </div>
+</header>
+
+<div class="main-container">
+  <section class="battle-panel">
+    <div class="zone-banner">
+      <div class="zone-name" id="uiZoneName">🌲 평화로운 숲</div>
+      <div class="stage-nav">
+        <button type="button" class="stage-arrow-btn" id="btnPrevStage" title="이전 스테이지">◀</button>
+        <div class="stage-badge" id="uiStageBadge">STAGE <input type="number" min="1" class="stage-jump-input" id="stageJumpInput" value="1" aria-label="스테이지 번호 입력" /></div>
+        <button type="button" class="stage-arrow-btn" id="btnNextStage" title="다음 스테이지">▶</button>
+      </div>
+    </div>
+    <div class="arena-center" id="battleArena">
+      <div class="equipped-above-monster" id="uiAboveWeapon">⚔️ <span id="uiAboveWeaponName">녹슨 나무몽둥이</span></div>
+      <div class="monster-title" id="uiMonsterName">슬라임</div>
+      <canvas id="monsterCanvas" width="112" height="112"></canvas>
+      <div class="hp-container">
+        <div class="hp-bar-bg">
+          <div class="hp-bar-fill" id="uiHpFill"></div>
+          <div class="hp-text" id="uiHpText">100 / 100</div>
+        </div>
+        <div class="reward-info" id="uiRewardInfo">처치 보상: 🪙 15 | 💎 1</div>
+      </div>
+    </div>
+    <div class="equipped-footer">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span>장착 무기: <strong id="uiEqName">녹슨 나무몽둥이</strong></span>
+        <span style="color:#fbbf24; font-weight:800;">⚔️ <span id="uiTotalAtk">10</span></span>
+      </div>
+      <div style="color:var(--muted); font-size:0.75rem; display:flex; justify-content:space-between;">
+        <span id="uiEqEnchants">인첸트: 없음</span>
+        <span id="uiAutoStatus">오토클릭: OFF</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="right-panel">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="gacha">🎲 뽑기</button>
+      <button class="tab-btn" data-tab="inventory">🎒 인벤토리</button>
+      <button class="tab-btn" data-tab="forge">🔨 대장간</button>
+      <button class="tab-btn" data-tab="shop">🏪 상점·환생</button>
+      <button class="tab-btn" data-tab="codex">📖 도감</button>
+    </div>
+
+    <div class="tab-content active" id="tab-gacha">
+      <div class="card">
+        <div class="card-header">
+          <span>🎲 일반 무기 뽑기 (행운 배율 적용)</span>
+          <button class="btn" id="btnShowProb">📊 상세확률</button>
+        </div>
+        <div class="gacha-grid">
+          <button class="btn btn-primary gacha-btn" data-pull="1"><span>1회 뽑기</span><small>🪙 100</small></button>
+          <button class="btn btn-primary gacha-btn" data-pull="10"><span>10회 뽑기</span><small>🪙 1,000</small></button>
+          <button class="btn btn-primary gacha-btn" data-pull="100"><span>100회 뽑기</span><small>🪙 10K</small></button>
+          <button class="btn btn-primary gacha-btn" data-pull="500"><span>500회 뽑기</span><small>🪙 50K</small></button>
+          <button class="btn btn-primary gacha-btn" data-pull="1000"><span>1,000회 뽑기</span><small>🪙 100K</small></button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><span>🎫 골든 뽑기 (S등급 이상 확정 · 행운 효과 미적용)</span></div>
+        <p style="font-size:0.8rem; color:var(--muted); margin-bottom:10px;">
+          ※ 골든티켓은 300스테이지 이상 100단위 <strong>마왕</strong>을 처치할 때마다 <strong>+10개</strong> 획득합니다.
+        </p>
+        <div class="gacha-grid">
+          <button class="btn btn-gold gacha-btn" data-golden="1"><span>골든 1회 뽑기</span><small>🎫 1개</small></button>
+          <button class="btn btn-gold gacha-btn" data-golden="10"><span>골든 10회 뽑기</span><small>🎫 10개</small></button>
+          <button class="btn btn-gold gacha-btn" data-golden="all"><span>티켓 전부 뽑기</span><small id="uiGoldenAllLabel">🎫 0개</small></button>
+        </div>
+      </div>
+      <div class="card" id="lastPullCard" style="display:none;">
+        <div class="card-header"><span>✨ 최근 뽑기 결과</span></div>
+        <div id="lastPullSummary" style="font-size:0.85rem; line-height:1.6;"></div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-inventory">
+      <div class="card">
+        <div class="inv-controls">
+          <select id="invSort">
+            <option value="newest">최신 획득순</option>
+            <option value="atk_desc">공격력순↓</option>
+            <option value="atk_asc">공격력순↑</option>
+            <option value="tier_desc">등급순↓</option>
+            <option value="tier_asc">등급순↑</option>
+            <option value="level_desc">레벨순↓</option>
+            <option value="level_asc">레벨순↑</option>
+          </select>
+          <select id="invFilter">
+            <option value="all">전체 등급</option>
+          </select>
+          <button class="btn btn-danger" id="btnSellTier">한 등급 전부팔기</button>
+          <button class="btn btn-danger" id="btnSellAll">전부 판매</button>
+        </div>
+        <div style="font-size:0.78rem; color:var(--muted); margin-bottom:10px;">
+          보유 무기: <strong id="uiInvCount">0</strong>개 · 장착 중인 무기 및 <strong>❤️ 찜한 무기</strong>는 판매에서 보호됩니다.
+        </div>
+        <div class="inv-grid" id="invGrid"></div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-forge">
+      <div class="forge-box">
+        <div class="card">
+          <div class="card-header"><span>🔨 무기 강화 / 초월 / 신의 조각</span></div>
+          <div id="forgeWeaponInfo" style="margin-bottom:10px; font-size:0.86rem; line-height:1.5;"></div>
+          <div style="background:var(--panel-2); padding:9px; border-radius:8px; margin-bottom:10px;">
+            <label class="check-label"><input type="checkbox" id="chkUseStone" /><span>강화석 사용 (보유: <strong id="uiStoneCount">0</strong>개)</span></label>
+            <label class="check-label"><input type="checkbox" id="chkUseProtect" /><span>파괴 방지권 사용 (보유: <strong id="uiProtectCount">0</strong>개)</span></label>
+          </div>
+          <button class="btn btn-primary" id="btnEnhance" style="width:100%; padding:10px;">강화하기</button>
+        </div>
+        <div class="card">
+          <div class="card-header"><span>⭐ 무기 각성 (최대 5성)</span><span style="font-size:0.78rem; color:#facc15;" id="uiAwakenStarBadge">0성</span></div>
+          <div id="forgeAwakenInfo" style="margin-bottom:10px; font-size:0.84rem; line-height:1.55;"></div>
+          <button class="btn btn-gold" id="btnAwaken" style="width:100%; padding:10px;">각성하기</button>
+        </div>
+        <div class="card">
+          <div class="card-header"><span>🔮 3중 동시 인첸트</span><span style="font-size:0.78rem; color:#c084fc;" id="uiEnchantMultBadge">현재 배율: 2배</span></div>
+          <div id="forgeEnchantList" style="background:var(--panel-2); padding:10px; border-radius:8px; margin-bottom:10px; font-size:0.84rem; line-height:1.6;"></div>
+          <button class="btn btn-gold" id="btnRollEnchant" style="width:100%; padding:9px; margin-bottom:8px;">🔮 인첸트 부여/변경 (🪙 5,000)</button>
+          <button class="btn btn-primary" id="btnUpgradeEnchant" style="width:100%; padding:9px;">⬆️ 인첸트 강화 (2배 → 5배 · 🪙 100K)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-shop">
+      <div class="card">
+        <div class="card-header"><span>🤖 오토클릭 시스템 (환생 시 유지)</span></div>
+        <div class="row-between">
+          <div><strong>오토클릭 Lv.1 (1초마다 자동 공격)</strong></div>
+          <div id="autoLv1Area"><button class="btn btn-primary" id="btnBuyAuto1">🪙 100K 구매</button></div>
+        </div>
+        <div class="row-between">
+          <div><strong>오토클릭 Lv.2 (0.35초마다 고속 자동 공격)</strong></div>
+          <div id="autoLv2Area"><button class="btn btn-primary" id="btnBuyAuto2">🪙 500K 구매</button></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><span>🧪 강화 보조 아이템 상점</span></div>
+        <div class="row-between">
+          <div><strong>강화석</strong> (보유: <span id="shopStoneCount">0</span>개)</div>
+          <div style="display:flex; gap:5px;">
+            <button class="btn" data-buy-stone="1">1개 (1K)</button>
+            <button class="btn" data-buy-stone="10">10개 (10K)</button>
+            <button class="btn" data-buy-stone="100">100개 (100K)</button>
+          </div>
+        </div>
+        <div class="row-between">
+          <div><strong>파괴 방지권</strong> (보유: <span id="shopProtectCount">0</span>개)</div>
+          <div style="display:flex; gap:5px;">
+            <button class="btn" data-buy-protect="1">1개 (5K)</button>
+            <button class="btn" data-buy-protect="10">10개 (50K)</button>
+            <button class="btn" data-buy-protect="100">100개 (500K)</button>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><span>♻️ 환생 (최대 5회)</span><span style="color:#fbbf24;" id="uiRebirthCount">0 / 5회</span></div>
+        <div style="background:var(--panel-2); padding:10px; border-radius:8px; margin-bottom:10px; font-size:0.84rem;" id="uiRebirthBuffs">
+          현재 환생 버프: 코인 +0배 | 공격력 +0배 | 행운 +0.0배
+        </div>
+        <button class="btn btn-gold" id="btnRebirth" style="width:100%; padding:10px;">♻️ 환생하기 (🪙 500K)</button>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-codex">
+      <div class="card">
+        <div class="card-header"><span>👾 몬스터 도감 (신규 등록 시 💎 +1)</span><span id="uiMonsterCodexCount">0 / 0</span></div>
+        <div class="codex-grid" id="monsterCodexGrid"></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><span>🗡️ 무기 도감 (신규 등록 시 💎 +1)</span><span id="uiWeaponCodexCount">0 / 0</span></div>
+        <div class="codex-grid" id="weaponCodexGrid"></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <span id="modalTitle">알림</span>
+      <button class="btn" id="btnCloseModal" style="padding:3px 9px;">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-footer" id="modalFooter">
+      <button class="btn btn-primary" id="btnModalOk">확인</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+  const SUFFIXES = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc', 'Ud', 'Dd', 'Td', 'Qad', 'Qid', 'Sxd', 'Spd', 'Ocd', 'Nod', 'Vg'];
+  function fmt(n) {
+    if (!isFinite(n)) return '∞';
+    if (n < 0) return '-' + fmt(-n);
+    if (n < 1000) return Math.floor(n).toLocaleString('en-US');
+    const tier = Math.min(Math.floor(Math.log10(n) / 3), SUFFIXES.length - 1);
+    const scale = Math.pow(10, tier * 3);
+    return parseFloat((n / scale).toFixed(2)) + SUFFIXES[tier];
+  }
+
+  const TIERS = [
+    { id: 'd', name: 'D', prob: 46.4083, baseAtk: 12, sell: 15, cls: 'tier-d', weapons: ['찌그러진 깡통검', '녹슨 나무몽둥이', '이 빠진 부엌칼', '부러진 빗자루'] },
+    { id: 'c', name: 'C', prob: 40.0000, baseAtk: 38, sell: 45, cls: 'tier-c', weapons: ['수련용 철검', '무딘 청동단검', '병사의 창', '사냥꾼의 손도끼'] },
+    { id: 'b', name: 'B', prob: 10.0000, baseAtk: 130, sell: 160, cls: 'tier-b', weapons: ['정예 기사의 장검', '강철 전투도끼', '은빛 레이피어', '룬 각인 대검'] },
+    { id: 'a', name: 'A', prob: 2.0000, baseAtk: 480, sell: 600, cls: 'tier-a', weapons: ['미스릴 세이버', '폭풍의 할버드', '화염 마검 이그니스', '빙결의 크리스탈 소드'] },
+    { id: 's', name: 'S', prob: 0.8000, baseAtk: 2100, sell: 2500, cls: 'tier-s', weapons: ['드래곤 슬레이어', '성검 엑스칼리버', '뇌신의 창 궁니르', '심홍의 혈마검'] },
+    { id: 'ss', name: 'SS', prob: 0.5000, baseAtk: 9500, sell: 11000, cls: 'tier-ss', weapons: ['천공의 심판관', '아수라의 쌍검', '절대영도의 서리검', '황금 태양의 대검'] },
+    { id: 'sss', name: 'SSS', prob: 0.2000, baseAtk: 45000, sell: 50000, cls: 'tier-sss', weapons: ['별을 가르는 성검', '마왕 토벌의 성창', '혼돈을 베는 칠흑검', '불멸의 불사조 검'] },
+    { id: 'sssp', name: 'SSS+', prob: 0.0700, baseAtk: 220000, sell: 240000, cls: 'tier-sssp', weapons: ['태초의 검', '창세의 빛의 성검', '은하수를 품은 대검', '신벌의 집행자'] },
+    { id: 'z', name: 'Z', prob: 0.0100, baseAtk: 1100000, sell: 1200000, cls: 'tier-z', weapons: ['차원 절단기 제로', '시공간을 찢는 낫', '절대자의 권능검'] },
+    { id: 'secret', name: 'SECRET', prob: 0.0070, baseAtk: 5500000, sell: 6000000, cls: 'tier-secret', weapons: ['봉인된 고대신의 병기', '금단의 심연 마도검', '잊혀진 왕의 유산'] },
+    { id: 'celestial', name: 'CELESTIAL', prob: 0.0030, baseAtk: 28000000, sell: 30000000, cls: 'tier-celestial', weapons: ['천상의 성좌 대검', '우주의 법칙을 쥔 창', '아스트랄 성신검'] },
+    { id: 'transcendent', name: 'TRANSCENDENT', prob: 0.0010, baseAtk: 150000000, sell: 160000000, cls: 'tier-transcendent', weapons: ['인과율을 초월한 검', '신역을 넘어선 파멸창', '영겁의 초월자'] },
+    { id: 'divine', name: 'DIVINE', prob: 0.0005, baseAtk: 850000000, sell: 900000000, cls: 'tier-divine', weapons: ['유일신의 창조검', '천지개벽의 신기', '영원불멸의 성광검'] },
+    { id: 'void', name: 'VOID', prob: 0.0002, baseAtk: 5000000000, sell: 5500000000, cls: 'tier-void', weapons: ['공허의 심연 파멸자', '무(無)로 돌리는 종언의 검', '허무의 절대 지배자'] },
+    { id: 'special', name: 'SPECIAL', prob: 0, baseAtk: 250000000000, sell: 600000000000, cls: 'tier-special', weapons: ['고대의 서 마그로스트', '희망과 꿈을 품은 대검 호피스트릿', '세계수의 힘을담은 세계수의 지팡이'] }
+  ];
+  const TIER_MAP = Object.fromEntries(TIERS.map(t => [t.id, t]));
+  const ALL_WEAPON_NAMES = TIERS.flatMap(t => t.weapons.map(w => ({ name: w, tier: t })));
+
+  const MONSTER_CATALOG = [
+    { id: 'slime', name: '슬라임', zone: '숲', stageInfo: 'STAGE 1~49', isBoss: false, palette: ['#4ade80', '#16a34a', '#bbf7d0'], shape: 'slime', desc: '숲 입구에서 마주치는 초록색 슬라임입니다.' },
+    { id: 'king_goblin', name: '[보스] 킹 고블린', zone: '숲', stageInfo: 'STAGE 50 (보스)', isBoss: true, palette: ['#ef4444', '#7f1d1d', '#facc15'], shape: 'king_goblin', desc: '숲의 고블린 부족을 통솔하는 폭군입니다.' },
+    { id: 'abyss_hydra', name: '[보스] 심연의 히드라', zone: '동굴', stageInfo: 'STAGE 100 (보스)', isBoss: true, palette: ['#2dd4bf', '#115e59', '#f43f5e'], shape: 'hydra', desc: '지하 심연을 지키는 세 머리 괴수입니다.' },
+    { id: 'hell_lord', name: '[보스] 헬로드', zone: '지옥', stageInfo: 'STAGE 200 (보스)', isBoss: true, palette: ['#f43f5e', '#4c0519', '#fde047'], shape: 'demon_king', desc: '지옥 군단을 호령하는 군주입니다.' },
+    { id: 'demon_king', name: '[마왕] 마왕', zone: '마왕성', stageInfo: 'STAGE 300, 400... (마왕)', isBoss: true, palette: ['#c084fc', '#3b0764', '#facc15'], shape: 'demon_king', desc: '마왕성 최상층의 절대 군주입니다.' }
+  ];
+  const MONSTER_MAP = Object.fromEntries(MONSTER_CATALOG.map(m => [m.id, m]));
+
+  function pickMonsterForStage(stage) {
+    if (stage % 100 === 0 && stage >= 300) return { ...MONSTER_MAP.demon_king, isDemonKing: true };
+    if (stage === 200) return { ...MONSTER_MAP.hell_lord };
+    if (stage === 100) return { ...MONSTER_MAP.abyss_hydra };
+    if (stage === 50) return { ...MONSTER_MAP.king_goblin };
+    return { ...MONSTER_MAP.slime };
+  }
+
+  function getZoneLabel(stage) {
+    if (stage <= 50) return '🌲 평화로운 숲 (1~50)';
+    if (stage <= 100) return '🦇 어둠의 동굴 (51~100)';
+    if (stage <= 200) return '🔥 작열하는 지옥 (101~200)';
+    return '🏰 마왕성 (201~)';
+  }
+
+  const DEFAULT_STATE = () => ({
+    coins: 300, gems: 0, tickets: 0, stage: 1, maxReachedStage: 1, rebirths: 0,
+    autoLv: 0, autoEnabled: true, stones: 0, protects: 0, enchantMult: 2,
+    inventory: [], equippedId: null, codexMonsters: {}, codexWeapons: {}
+  });
+
+  const ACCOUNTS_KEY = 'daechung_gacha_accounts_v1';
+  const SESSION_KEY = 'daechung_gacha_session_v1';
+  let currentAccountId = null;
+  let state = DEFAULT_STATE();
+  let currentMonster = null;
+  let autoTimer = null;
+
+  function loadAccountsMap() {
+    try { return JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || '{}'); } catch (e) { return {}; }
+  }
+  function saveAccountsMap(map) {
+    try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(map)); } catch (e) {}
+  }
+  function getSaveKeyForAccount(accId) {
+    return 'daechung_gacha_save_acc_' + encodeURIComponent(accId);
+  }
+  function saveState() {
+    if (!currentAccountId) return;
+    try { localStorage.setItem(getSaveKeyForAccount(currentAccountId), JSON.stringify(state)); } catch (e) {}
+  }
+  function loadState() {
+    state = DEFAULT_STATE();
+    if (!currentAccountId) return;
+    try {
+      const raw = localStorage.getItem(getSaveKeyForAccount(currentAccountId));
+      if (raw) state = Object.assign(DEFAULT_STATE(), JSON.parse(raw));
+    } catch (e) {}
+    if (!Array.isArray(state.inventory) || state.inventory.length === 0) {
+      const starter = createWeapon('d', '녹슨 나무몽둥이');
+      state.inventory = [starter];
+      state.equippedId = starter.id;
+      registerWeaponCodex(starter.name);
+    }
+    if (!state.equippedId || !state.inventory.find(w => w.id === state.equippedId)) {
+      state.equippedId = state.inventory[0].id;
+    }
+    state.stage = Math.max(1, Number(state.stage) || 1);
+    state.maxReachedStage = Math.max(state.stage, Number(state.maxReachedStage) || 1);
+  }
+
+  function setAuthMode(mode) {
+    const isLogin = mode === 'login';
+    document.getElementById('authTabLogin').classList.toggle('active', isLogin);
+    document.getElementById('authTabRegister').classList.toggle('active', !isLogin);
+    document.getElementById('authLoginForm').style.display = isLogin ? 'block' : 'none';
+    document.getElementById('authRegisterForm').style.display = isLogin ? 'none' : 'block';
+  }
+
+  function enterGameWithAccount(accId) {
+    currentAccountId = accId;
+    try { sessionStorage.setItem(SESSION_KEY, accId); } catch (e) {}
+    document.getElementById('authOverlay').classList.add('hidden');
+    const badge = document.getElementById('uiAccountName');
+    badge.style.display = 'inline-flex';
+    badge.textContent = '👤 ' + accId;
+    document.getElementById('btnLogout').style.display = 'inline-block';
+    loadState();
+    spawnMonster();
+    setupAutoClick();
+    updateAllUI();
+    saveState();
+  }
+
+  function logoutAccount() {
+    saveState();
+    if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+    currentAccountId = null;
+    try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+    document.getElementById('uiAccountName').style.display = 'none';
+    document.getElementById('btnLogout').style.display = 'none';
+    setAuthMode('login');
+    document.getElementById('authOverlay').classList.remove('hidden');
+  }
+
+  function handleRegisterSubmit(e) {
+    e.preventDefault();
+    const idVal = document.getElementById('regId').value;
+    const pwVal = document.getElementById('regPw').value;
+    const errEl = document.getElementById('regError');
+    if (!idVal || Array.from(idVal).length > 16) { errEl.textContent = '아이디는 1~16글자여야 합니다.'; return; }
+    if (!pwVal || pwVal.length > 30 || !/^[A-Za-z0-9]+$/.test(pwVal)) { errEl.textContent = '비밀번호는 영문/숫자 1~30자여야 합니다.'; return; }
+    const accounts = loadAccountsMap();
+    if (Object.prototype.hasOwnProperty.call(accounts, idVal)) { errEl.textContent = '이미 존재하는 아이디입니다.'; return; }
+    accounts[idVal] = { password: pwVal, createdAt: Date.now() };
+    saveAccountsMap(accounts);
+    showToast('🎉 회원가입 완료!');
+    enterGameWithAccount(idVal);
+  }
+
+  function handleLoginSubmit(e) {
+    e.preventDefault();
+    const idVal = document.getElementById('loginId').value;
+    const pwVal = document.getElementById('loginPw').value;
+    const errEl = document.getElementById('loginError');
+    const accounts = loadAccountsMap();
+    if (!accounts[idVal] || accounts[idVal].password !== pwVal) { errEl.textContent = '아이디 또는 비밀번호가 일치하지 않습니다.'; return; }
+    enterGameWithAccount(idVal);
+  }
+
+  function createWeapon(tierId, fixedName) {
+    const t = TIER_MAP[tierId] || TIER_MAP.d;
+    const name = fixedName || t.weapons[Math.floor(Math.random() * t.weapons.length)];
+    return {
+      id: 'w_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7),
+      tier: t.id, name, level: 0, transcendent: false, transLevel: 0, divineShard: false,
+      stars: 0, favorite: false, enchants: null
+    };
+  }
+
+  function getAwakenMultiplier(w) {
+    const s = Math.max(0, Math.min(5, Number(w?.stars) || 0));
+    return s >= 5 ? 8 : (1 + s);
+  }
+
+  function getWeaponDisplayName(w) {
+    let baseName = w.name;
+    if (w.divineShard) baseName = `${w.name} [신의 조각]`;
+    else if (w.transcendent) baseName = w.transLevel > 0 ? `${w.name} 초월 +${w.transLevel}` : `${w.name} 초월`;
+    else if (w.level > 0) baseName = `${w.name} +${w.level}`;
+    const starStr = (w.stars > 0) ? '★'.repeat(Math.min(5, w.stars)) : '';
+    return starStr ? `${baseName} ${starStr}` : baseName;
+  }
+
+  function getWeaponNameClass(w) {
+    if (w.divineShard) return 'divine-shard-text';
+    if (w.transcendent) return 'aurora-text';
+    return TIER_MAP[w.tier]?.cls || 'tier-d';
+  }
+
+  function getWeaponAtk(w) {
+    const t = TIER_MAP[w.tier] || TIER_MAP.d;
+    let atk = Math.floor(t.baseAtk * Math.pow(1.08, w.level || 0));
+    return Math.max(1, Math.floor(atk * getAwakenMultiplier(w)));
+  }
+
+  function getEquippedWeapon() {
+    return state.inventory.find(w => w.id === state.equippedId) || state.inventory[0];
+  }
+  function getTotalLuck() {
+    const eq = getEquippedWeapon();
+    return 1 + state.rebirths * 0.1 + (eq && eq.enchants ? eq.enchants.luck : 0);
+  }
+  function getTotalAtk() {
+    const eq = getEquippedWeapon();
+    const base = eq ? getWeaponAtk(eq) : 10;
+    const enchDmg = eq && eq.enchants ? eq.enchants.dmg : 0;
+    return Math.max(1, Math.floor(base * (1 + enchDmg) * (1 + state.rebirths)));
+  }
+  function getCritChance() {
+    const eq = getEquippedWeapon();
+    return Math.min(0.85, 0.08 + (eq && eq.enchants ? eq.enchants.crit : 0));
+  }
+  function registerMonsterCodex(id) {
+    if (!state.codexMonsters[id]) { state.codexMonsters[id] = true; state.gems += 1; }
+  }
+  function registerWeaponCodex(name) {
+    if (!state.codexWeapons[name]) { state.codexWeapons[name] = true; state.gems += 1; }
+  }
+
+  function spawnMonster() {
+    const info = pickMonsterForStage(state.stage);
+    const maxHp = Math.floor(35 * Math.pow(1.135, state.stage - 1)) * (info.isBoss ? 5 : 1);
+    const goldReward = Math.floor(15 * Math.pow(1.11, state.stage - 1)) * (info.isBoss ? 5 : 1);
+    currentMonster = { ...info, maxHp, hp: maxHp, goldReward, gemReward: info.isBoss ? 10 : 1, ticketReward: info.isDemonKing ? 10 : 0 };
+    registerMonsterCodex(info.id);
+    drawMonsterPixelArt(currentMonster);
+    updateBattleUI();
+  }
+
+  function goToStage(targetStage) {
+    const maxAllowed = Math.max(1, Number(state.maxReachedStage) || 1);
+    const num = Math.floor(Number(targetStage));
+    if (!isFinite(num) || num < 1 || num > maxAllowed) { updateBattleUI(); return; }
+    state.stage = num;
+    saveState();
+    spawnMonster();
+    updateAllUI();
+  }
+
+  function drawMonsterPixelArt(m, targetCanvas) {
+    const canvas = targetCanvas || document.getElementById('monsterCanvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, 112, 112);
+    ctx.fillStyle = m.palette[0] || '#4ade80';
+    ctx.fillRect(28, 36, 56, 44);
+    ctx.fillStyle = m.palette[2] || '#ffffff';
+    ctx.fillRect(38, 48, 8, 8);
+    ctx.fillRect(66, 48, 8, 8);
+  }
+
+  function attackMonster(clickX, clickY) {
+    if (!currentMonster) spawnMonster();
+    const isCrit = Math.random() < getCritChance();
+    const dmg = isCrit ? Math.floor(getTotalAtk() * 2.2) : getTotalAtk();
+    currentMonster.hp = Math.max(0, currentMonster.hp - dmg);
+    const arena = document.getElementById('battleArena');
+    const rect = arena.getBoundingClientRect();
+    const x = clickX !== undefined ? clickX - rect.left : rect.width * 0.5;
+    const y = clickY !== undefined ? clickY - rect.top : rect.height * 0.5;
+    const pop = document.createElement('div');
+    pop.className = 'dmg-popup' + (isCrit ? ' crit' : '');
+    pop.style.left = x + 'px';
+    pop.style.top = y + 'px';
+    pop.textContent = isCrit ? `💥 ${fmt(dmg)}!` : `-${fmt(dmg)}`;
+    arena.appendChild(pop);
+    setTimeout(() => pop.remove(), 660);
+
+    if (currentMonster.hp <= 0) {
+      state.coins += Math.floor(currentMonster.goldReward * (1 + state.rebirths));
+      state.gems += currentMonster.gemReward;
+      if (currentMonster.ticketReward > 0) state.tickets += currentMonster.ticketReward;
+      state.stage += 1;
+      if (state.stage > state.maxReachedStage) state.maxReachedStage = state.stage;
+      saveState();
+      spawnMonster();
+      updateAllUI();
+    } else {
+      updateBattleUI();
+    }
+  }
+
+  function setupAutoClick() {
+    if (autoTimer) clearInterval(autoTimer);
+    if (state.autoLv > 0 && state.autoEnabled) {
+      autoTimer = setInterval(() => attackMonster(), state.autoLv === 1 ? 1000 : 350);
+    }
+  }
+
+  // --- Gacha Logic ---
+  const PULL_UNIT_COST = 100;
+  function rollStandardOnce() {
+    const luck = getTotalLuck();
+    const weighted = TIERS.map(t => ({ tier: t, weight: t.prob * ((t.id === 'd' || t.id === 'c') ? 1 : luck) }));
+    const sum = weighted.reduce((acc, x) => acc + x.weight, 0);
+    let r = Math.random() * sum;
+    for (const item of weighted) { if (r < item.weight) return item.tier; r -= item.weight; }
+    return TIER_MAP.d;
+  }
+  function rollGoldenOnce() {
+    const sPlus = TIERS.filter(t => ['s','ss','sss','sssp','z','secret','celestial','transcendent','divine','void'].includes(t.id));
+    const sum = sPlus.reduce((acc, t) => acc + t.prob, 0);
+    let r = Math.random() * sum;
+    for (const t of sPlus) { if (r < t.prob) return t; r -= t.prob; }
+    return TIER_MAP.s;
+  }
+  function doStandardPull(count) {
+    const cost = count * PULL_UNIT_COST;
+    if (state.coins < cost) { showToast('코인이 부족합니다!'); return; }
+    state.coins -= cost;
+    const summary = {};
+    let bestWeapon = null, bestRank = -1;
+    for (let i = 0; i < count; i++) {
+      const t = rollStandardOnce();
+      const w = createWeapon(t.id);
+      state.inventory.push(w);
+      registerWeaponCodex(w.name);
+      summary[t.name] = (summary[t.name] || 0) + 1;
+      const rank = TIERS.findIndex(x => x.id === t.id);
+      if (rank > bestRank) { bestRank = rank; bestWeapon = w; }
+    }
+    showPullResult(`일반 ${fmt(count)}회 뽑기 결과`, summary, bestWeapon);
+    saveState();
+    updateAllUI();
+  }
+  function doGoldenPull(mode) {
+    const count = mode === 'all' ? state.tickets : mode;
+    if (count <= 0 || state.tickets < count) { showToast('골든티켓이 부족합니다!'); return; }
+    state.tickets -= count;
+    const summary = {};
+    let bestWeapon = null, bestRank = -1;
+    for (let i = 0; i < count; i++) {
+      const t = rollGoldenOnce();
+      const w = createWeapon(t.id);
+      state.inventory.push(w);
+      registerWeaponCodex(w.name);
+      summary[t.name] = (summary[t.name] || 0) + 1;
+      const rank = TIERS.findIndex(x => x.id === t.id);
+      if (rank > bestRank) { bestRank = rank; bestWeapon = w; }
+    }
+    showPullResult(`🎫 골든 ${fmt(count)}회 뽑기 결과`, summary, bestWeapon);
+    saveState();
+    updateAllUI();
+  }
+  function showPullResult(title, summary, bestWeapon) {
+    const card = document.getElementById('lastPullCard');
+    const box = document.getElementById('lastPullSummary');
+    card.style.display = 'block';
+    const badges = Object.entries(summary).map(([k, v]) => `<span>[${k}] ${fmt(v)}개</span>`).join(' ');
+    const bestHtml = bestWeapon ? `<div style="margin-top:6px;">최고 획득: <strong>[${TIER_MAP[bestWeapon.tier].name}] ${bestWeapon.name}</strong></div>` : '';
+    box.innerHTML = `<div style="font-weight:800; color:#fbbf24;">${title}</div><div>${badges}</div>${bestHtml}`;
+  }
+
+  function enhanceEquipped() {
+    const w = getEquippedWeapon();
+    if (!w) return;
+    const cost = Math.floor(80 * Math.pow(1.14, w.level || 0));
+    if (state.coins < cost) { showToast('코인이 부족합니다!'); return; }
+    state.coins -= cost;
+    w.level = (w.level || 0) + 1;
+    saveState();
+    updateAllUI();
+  }
+  function awakenEquipped() {
+    const w = getEquippedWeapon();
+    if (!w || (w.stars || 0) >= 5) return;
+    w.stars = (w.stars || 0) + 1;
+    saveState();
+    updateAllUI();
+  }
+  function rollEnchant() {
+    const w = getEquippedWeapon();
+    if (!w || state.coins < 5000) return;
+    state.coins -= 5000;
+    w.enchants = { luck: 0.5, dmg: 0.5, crit: 0.1 };
+    saveState();
+    updateAllUI();
+  }
+  function upgradeEnchantMultiplier() {
+    if (state.coins < 100000) return;
+    state.coins -= 100000;
+    state.enchantMult = Math.min(10, state.enchantMult * 2);
+    saveState();
+    updateAllUI();
+  }
+  function getWeaponSellPrice(w) {
+    return Math.floor((TIER_MAP[w.tier]?.sell || 10) * (1 + (w.level || 0) * 0.25));
+  }
+  function sellSingleWeapon(id) {
+    const idx = state.inventory.findIndex(w => w.id === id);
+    if (idx === -1 || state.inventory[idx].id === state.equippedId || state.inventory[idx].favorite) return;
+    state.coins += getWeaponSellPrice(state.inventory[idx]);
+    state.inventory.splice(idx, 1);
+    saveState();
+    updateAllUI();
+  }
+  function sellTierWeapons() {
+    const filter = document.getElementById('invFilter').value;
+    if (filter === 'all') return;
+    const keep = state.inventory.filter(w => !(w.tier === filter && w.id !== state.equippedId && !w.favorite));
+    const sold = state.inventory.length - keep.length;
+    if (sold > 0) {
+      state.coins += sold * (TIER_MAP[filter]?.sell || 10);
+      state.inventory = keep;
+      saveState();
+      updateAllUI();
+    }
+  }
+  function sellAllWeapons() {
+    const targets = state.inventory.filter(w => w.id !== state.equippedId && !w.favorite);
+    if (!targets.length) return;
+    state.coins += targets.reduce((s, w) => s + getWeaponSellPrice(w), 0);
+    state.inventory = state.inventory.filter(w => w.id === state.equippedId || w.favorite);
+    saveState();
+    updateAllUI();
+  }
+  function doRebirth() {
+    if (state.rebirths >= 5 || state.coins < 500000) return;
+    state.coins -= 500000;
+    state.rebirths += 1;
+    state.stage = 1;
+    saveState();
+    spawnMonster();
+    updateAllUI();
+  }
+
+  function updateAllUI() {
+    document.getElementById('uiCoins').textContent = fmt(state.coins);
+    document.getElementById('uiGems').textContent = fmt(state.gems);
+    document.getElementById('uiTickets').textContent = fmt(state.tickets);
+    document.getElementById('uiLuck').textContent = getTotalLuck().toFixed(2);
+    document.getElementById('uiTopStones').textContent = fmt(state.stones);
+    document.getElementById('uiTopProtects').textContent = fmt(state.protects);
+    updateBattleUI();
+    document.getElementById('uiGoldenAllLabel').textContent = `🎫 ${fmt(state.tickets)}개`;
+    document.getElementById('uiInvCount').textContent = fmt(state.inventory.length);
+    const eq = getEquippedWeapon();
+    if (eq) {
+      document.getElementById('forgeWeaponInfo').innerHTML = `무기: <strong>${getWeaponDisplayName(eq)}</strong> · 공격력: <strong>${fmt(getWeaponAtk(eq))}</strong>`;
+    }
+    document.getElementById('shopStoneCount').textContent = fmt(state.stones);
+    document.getElementById('shopProtectCount').textContent = fmt(state.protects);
+    document.getElementById('uiRebirthCount').textContent = `${state.rebirths} / 5회`;
+    document.getElementById('uiRebirthBuffs').textContent = `현재 환생 버프: 코인 +${state.rebirths}배 | 공격력 +${state.rebirths}배 | 행운 +${(state.rebirths * 0.1).toFixed(1)}배`;
+    const grid = document.getElementById('invGrid');
+    grid.innerHTML = state.inventory.map(w => `
+      <div class="weapon-card ${w.id === state.equippedId ? 'equipped' : ''}">
+        <div><strong>[${TIER_MAP[w.tier].name}] ${getWeaponDisplayName(w)}</strong></div>
+        <div style="font-size:0.8rem; color:#fbbf24;">⚔️ ${fmt(getWeaponAtk(w))}</div>
+        <div class="weapon-actions">
+          <button class="btn btn-primary" data-equip="${w.id}">${w.id === state.equippedId ? '장착됨' : '장착'}</button>
+          <button class="btn" data-sell="${w.id}">판매</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function updateBattleUI() {
+    if (!currentMonster) return;
+    document.getElementById('uiZoneName').textContent = getZoneLabel(state.stage);
+    document.getElementById('stageJumpInput').value = state.stage;
+    document.getElementById('uiMonsterName').textContent = currentMonster.name;
+    const pct = Math.max(0, Math.min(100, (currentMonster.hp / currentMonster.maxHp) * 100));
+    document.getElementById('uiHpFill').style.width = pct + '%';
+    document.getElementById('uiHpText').textContent = `${fmt(currentMonster.hp)} / ${fmt(currentMonster.maxHp)}`;
+    const eq = getEquippedWeapon();
+    if (eq) {
+      document.getElementById('uiEqName').textContent = `[${TIER_MAP[eq.tier].name}] ${getWeaponDisplayName(eq)}`;
+      document.getElementById('uiAboveWeaponName').textContent = `[${TIER_MAP[eq.tier].name}] ${getWeaponDisplayName(eq)}`;
+      document.getElementById('uiTotalAtk').textContent = fmt(getTotalAtk());
+    }
+  }
+
+  let modalConfirmCallback = null;
+  function openModal(title, html, onOk) {
+    document.getElementById('modalTitle').textContent = title;
+    document.getElementById('modalBody').innerHTML = html;
+    modalConfirmCallback = onOk || null;
+    document.getElementById('modalBackdrop').classList.add('open');
+  }
+  function closeModal() {
+    document.getElementById('modalBackdrop').classList.remove('open');
+    modalConfirmCallback = null;
+  }
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+  function saveCurrentHtmlFile() {
+    const docHtml = '<!DOCTYPE html>
+' + document.documentElement.outerHTML;
+    const blob = new Blob([docHtml], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = '일단_뽑기하고_보는_시뮬레이터_복구.html';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function bindEvents() {
+    document.getElementById('authTabLogin').addEventListener('click', () => setAuthMode('login'));
+    document.getElementById('authTabRegister').addEventListener('click', () => setAuthMode('register'));
+    document.getElementById('authLoginForm').addEventListener('submit', handleLoginSubmit);
+    document.getElementById('authRegisterForm').addEventListener('submit', handleRegisterSubmit);
+    document.getElementById('btnLogout').addEventListener('click', logoutAccount);
+
+    const filterSel = document.getElementById('invFilter');
+    TIERS.forEach(t => {
+      const opt = document.createElement('option');
+      opt.value = t.id;
+      opt.textContent = `${t.name} 등급`;
+      filterSel.appendChild(opt);
+    });
+
+    document.getElementById('btnPrevStage').addEventListener('click', (e) => { e.stopPropagation(); goToStage(state.stage - 1); });
+    document.getElementById('btnNextStage').addEventListener('click', (e) => { e.stopPropagation(); goToStage(state.stage + 1); });
+    document.getElementById('battleArena').addEventListener('pointerdown', (e) => attackMonster(e.clientX, e.clientY));
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+        updateAllUI();
+      });
+    });
+
+    document.getElementById('btnSaveHtml').addEventListener('click', saveCurrentHtmlFile);
+
+    // Note: btnCheat listener removed cleanly along with cheat logic (no openCheatModal call)
+
+    document.querySelectorAll('[data-pull]').forEach(btn => {
+      btn.addEventListener('click', () => doStandardPull(Number(btn.dataset.pull)));
+    });
+    document.querySelectorAll('[data-golden]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.golden;
+        doGoldenPull(val === 'all' ? 'all' : Number(val));
+      });
+    });
+
+    document.getElementById('btnShowProb').addEventListener('click', () => {
+      openModal('📊 상세확률', TIERS.map(t => `<div class="row-between"><span>${t.name}</span><span>${t.prob}%</span></div>`).join(''));
+    });
+
+    document.getElementById('invSort').addEventListener('change', updateAllUI);
+    document.getElementById('invFilter').addEventListener('change', updateAllUI);
+    document.getElementById('btnSellTier').addEventListener('click', sellTierWeapons);
+    document.getElementById('btnSellAll').addEventListener('click', sellAllWeapons);
+    document.getElementById('invGrid').addEventListener('click', (e) => {
+      const eqBtn = e.target.closest('[data-equip]');
+      if (eqBtn) { state.equippedId = eqBtn.dataset.equip; saveState(); updateAllUI(); return; }
+      const sellBtn = e.target.closest('[data-sell]');
+      if (sellBtn) sellSingleWeapon(sellBtn.dataset.sell);
+    });
+
+    document.getElementById('btnEnhance').addEventListener('click', enhanceEquipped);
+    document.getElementById('btnAwaken').addEventListener('click', awakenEquipped);
+    document.getElementById('btnRollEnchant').addEventListener('click', rollEnchant);
+    document.getElementById('btnUpgradeEnchant').addEventListener('click', upgradeEnchantMultiplier);
+    document.getElementById('btnRebirth').addEventListener('click', doRebirth);
+
+    document.getElementById('btnCloseModal').addEventListener('click', closeModal);
+    document.getElementById('modalBackdrop').addEventListener('click', (e) => {
+      if (e.target.id === 'modalBackdrop' || e.target.id === 'btnModalOk') closeModal();
+    });
+  }
+
+  bindEvents();
+  spawnMonster();
+  updateAllUI();
+  try {
+    const savedSession = sessionStorage.getItem(SESSION_KEY);
+    const accounts = loadAccountsMap();
+    if (savedSession && Object.prototype.hasOwnProperty.call(accounts, savedSession)) {
+      enterGameWithAccount(savedSession);
+    }
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>
